@@ -1,0 +1,125 @@
+<!-- @permissions storage model.read -->
+<!-- @theme -->
+<div id="app" class="pb-card">
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+    <strong>QA</strong><span id="summary" class="pb-muted"></span>
+  </div>
+  <table class="pb-table" style="table-layout:fixed"><thead><tr>
+    <th style="width:30%">Test case</th><th style="width:110px">Status</th><th>Notes</th><th style="width:110px">Tester</th><th style="width:48px"></th>
+  </tr></thead><tbody id="rows"></tbody></table>
+  <form id="add" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center" novalidate>
+    <input id="title" class="pb-input" style="flex:1;min-width:160px" placeholder="New test case" autocomplete="off" aria-describedby="hint">
+    <button class="pb-btn pb-btn-primary" type="submit">Add</button>
+    <span id="hint" class="pb-error" role="alert" hidden>Enter a name for the test case first.</span>
+  </form>
+</div>
+<script>
+(async () => {
+  const pb = await window.pb.ready;
+  const STATUSES = ['open', 'pass', 'fail', 'blocked'];
+  let state = Object.assign({ cases: [] }, pb.storage.get());
+  let picker = null; // { index, items: null | ElementDTO[], error?: string }
+  const $ = (id) => document.getElementById(id);
+  const save = () => pb.storage.set(state).catch((e) => alert(e.message));
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // Demo of the model API: list all elements of the active chapter (lazy-loaded by the host).
+  async function openPicker(index) {
+    picker = { index, items: null };
+    render();
+    try {
+      const chapterId = pb.context.chapterId;
+      if (!chapterId) throw new Error('No active chapter in this context.');
+      const chapter = await pb.model.getChapter({ chapterId });
+      const items = (chapter ? chapter.elements : []).slice().sort((a, b) => a.name.localeCompare(b.name));
+      if (picker && picker.index === index) picker.items = items;
+    } catch (e) {
+      if (picker && picker.index === index) { picker.items = []; picker.error = e.message; }
+    }
+    render();
+    const sel = document.querySelector('[data-pick]');
+    if (sel) sel.focus();
+  }
+
+  function pickerHtml(c) {
+    if (!picker.items) return '<div class="pb-muted" style="margin-top:4px">Loading elements…</div>';
+    if (picker.error) return `<div class="pb-error" role="alert" style="margin-top:4px">${esc(picker.error)}</div>`;
+    const byType = {};
+    picker.items.forEach((el) => { (byType[el.type] = byType[el.type] || []).push(el); });
+    const groups = Object.keys(byType).sort().map((t) =>
+      `<optgroup label="${esc(t)}">${byType[t].map((el) =>
+        `<option value="${esc(el.id)}" ${el.id === c.elementId ? 'selected' : ''}>${esc(el.name)}</option>`).join('')}</optgroup>`).join('');
+    return `<div style="display:flex;gap:4px;margin-top:4px">
+      <select class="pb-input" data-pick style="flex:1" aria-label="Element to link">
+        <option value="" ${c.elementId ? '' : 'selected'} disabled>Select an element…</option>
+        ${c.elementId ? '<option value="__none__">— remove link —</option>' : ''}
+        ${groups || '<option disabled>No elements in this chapter</option>'}
+      </select>
+      <button class="pb-btn" data-cancel aria-label="Cancel">✕</button></div>`;
+  }
+
+  function render() {
+    const ro = pb.readOnly;
+    $('rows').innerHTML = state.cases.map((c, i) => `
+      <tr data-i="${i}">
+        <td style="overflow-wrap:anywhere">
+          ${esc(c.title)}
+          ${c.elementId ? `<a href="#" data-nav="${esc(c.elementId)}" data-chapter="${esc(c.chapterId)}" title="Show on canvas">↗ ${esc(c.elementName || 'element')}</a>` : ''}
+          ${ro ? '' : `<button class="pb-btn" data-link style="padding:0 6px" aria-label="Link an element" title="Link an element">🔗</button>`}
+          ${picker && picker.index === i ? pickerHtml(c) : ''}
+        </td>
+        <td><select class="pb-input" data-f="status" ${ro ? 'disabled' : ''}>
+          ${STATUSES.map((s) => `<option ${s === c.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+        <td><input class="pb-input" style="width:100%" data-f="notes" value="${esc(c.notes)}" ${ro ? 'disabled' : ''}></td>
+        <td><input class="pb-input" style="width:100%" data-f="tester" value="${esc(c.tester)}" ${ro ? 'disabled' : ''}></td>
+        <td><button class="pb-btn" data-del ${ro ? 'disabled' : ''} aria-label="Delete test case">✕</button></td>
+      </tr>`).join('');
+    const n = (s) => state.cases.filter((c) => c.status === s).length;
+    $('summary').textContent = `${state.cases.length} cases · ${n('pass')} pass · ${n('fail')} fail · ${n('blocked')} blocked`;
+    $('add').style.display = ro ? 'none' : 'flex';
+  }
+
+  $('rows').addEventListener('change', (e) => {
+    if (e.target.matches('[data-pick]')) {
+      const c = state.cases[picker.index];
+      if (e.target.value === '__none__') { delete c.elementId; delete c.chapterId; delete c.elementName; }
+      else {
+        const el = picker.items.find((x) => x.id === e.target.value);
+        if (el) Object.assign(c, { elementId: el.id, chapterId: el.chapterId, elementName: el.name });
+      }
+      picker = null; save(); render(); return;
+    }
+    const tr = e.target.closest('tr'); const f = e.target.dataset.f; if (!tr || !f) return;
+    const c = state.cases[+tr.dataset.i];
+    c[f] = e.target.value;
+    if (f === 'status') c.date = new Date().toISOString().slice(0, 10);
+    save(); render();
+  });
+  $('rows').addEventListener('click', (e) => {
+    if (e.target.closest('[data-link]')) { openPicker(+e.target.closest('tr').dataset.i); return; }
+    if (e.target.closest('[data-cancel]')) { picker = null; render(); return; }
+    const del = e.target.closest('[data-del]');
+    if (del) { state.cases.splice(+del.closest('tr').dataset.i, 1); save(); render(); return; }
+    const nav = e.target.closest('[data-nav]');
+    if (nav) { e.preventDefault(); pb.model.navigateTo({ chapterId: nav.dataset.chapter, elementId: nav.dataset.nav }); }
+  });
+  $('title').addEventListener('input', () => { $('title').removeAttribute('aria-invalid'); $('hint').hidden = true; });
+  $('add').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const title = $('title').value.trim();
+    if (!title) {
+      $('title').setAttribute('aria-invalid', 'true');
+      $('hint').hidden = false;
+      $('title').focus();
+      return;
+    }
+    $('title').removeAttribute('aria-invalid'); $('hint').hidden = true;
+    state.cases.push({ id: crypto.randomUUID(), title, status: 'open', notes: '', tester: '', date: '' });
+    $('title').value = ''; save(); render();
+  });
+
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && picker) { picker = null; render(); } });
+
+  render();
+})();
+</script>

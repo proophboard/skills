@@ -1,0 +1,11 @@
+{
+  "name": "prooph-plugin",
+  "version": "1.0.0",
+  "description": "Plugins Skill - Write interactive plugins (```plugin code blocks) for prooph board: sandboxed HTML/JS with persistent state, theme integration, permissions and an async model API. Includes typings and a QA list reference plugin.",
+  "category": "modeling",
+  "dependencies": ["proophboard-mcp"],
+  "elementTypes": ["command", "event", "information", "ui", "automation", "hotspot"],
+  "tags": ["modeling", "plugins", "html", "interactive", "documentation", "beta"],
+  "authors": ["prooph software GmbH"],
+  "license": "MIT"
+}

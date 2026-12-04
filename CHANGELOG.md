@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-04
+
+### New Skills
+
+#### Skill: prooph-plugin v1.0.0
+
+- New skill for writing interactive prooph board plugins (` ```plugin ` code blocks) that run live in any markdown field
+- Covers the `window.pb` runtime: persistent state (`pb.storage`, 64 KB limit, embedded in the code block), theme integration (`@theme`, `pb-*` helper classes and CSS variables), size and fullscreen control
+- Documents permissions (`storage`, `model.read`, `model.write`) and the async model API for reading, searching, navigating and changing the Event Model
+- Explains reusable plugins via HTML snippets (`<!-- @import slug -->`) and read-only behavior
+- Ships `pb.d.ts` typings and `qa-list.html`, a complete reference plugin (QA list with an element picker)
+- Plugins are a beta feature of prooph board. See the [Plugins docs](https://flow.prooph-board.com/docs/plugins)
+- Author: prooph software GmbH
+
 ## 2026-11-27
 
 ### Updated Skills

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-07
+
+### Updated Skills
+
+#### prooph-plugin v1.3.0
+
+- New `<!-- @height fill -->` directive and `pb.ui.setHeight('fill')`: a plugin takes the remaining height of a custom sidebar and follows resizes (falls back to `'auto'` elsewhere). New "Size" section with the recommended CSS
+- Documented that the plugin background is transparent and scrollbars are thin and themed by default
+- Updated `pb.d.ts`
+
 ## 2026-12-06
 
 ### Updated Skills

@@ -60,7 +60,7 @@ const pb = await window.pb.ready;
 | `pb.storage.get()` | Copy of the plugin's state (`{}` if empty). Needs `storage`. |
 | `await pb.storage.set(obj)` / `pb.storage.update(fn)` | Replaces the state. Persisted debounced (500 ms) into the markdown. Max **64 KB** serialized (`PluginStorageLimitError`). |
 | `pb.theme.get()` / `onChange(cb)` / `apply()` | Raw theme tokens, change events, manual alternative to `@theme`. |
-| `pb.ui.setHeight(px \| 'auto')` | 40 to 1200 px. Default `'auto'` follows the content. |
+| `pb.ui.setHeight(px \| 'auto' \| 'fill')` | 40 to 1200 px. Default `'auto'` follows the content. `'fill'` = runtime form of `@height fill`. |
 | `pb.ui.openFullscreen()` | Opens the same plugin fullscreen. |
 | `pb.model.*` | Async, plain DTOs, works for chapters that are not open (loaded lazily). See below. |
 
@@ -140,6 +140,39 @@ You may create or edit it when writing markdown (valid JSON object only). The ho
 6. Network requests and external scripts are allowed, but never send model data to servers the user did not ask for.
 7. Keep state small: store ids and short values, not copies of model content.
 8. Test the plugin in the HTML editor (Ctrl+E inside the block). Its preview is read-only, so saved data stays untouched.
+
+## Minimal example
+
+````
+```plugin
+<!-- @permissions storage -->
+<!-- @theme -->
+<button id="b" class="pb-btn pb-btn-primary"></button>
+<script>
+(async () => {
+  const pb = await window.pb.ready;
+  const s = Object.assign({ n: 0 }, pb.storage.get());
+  const b = document.getElementById('b');
+  const draw = () => b.textContent = 'Clicked ' + s.n + ' times';
+  b.disabled = pb.readOnly;
+  b.onclick = () => { s.n++; draw(); pb.storage.set(s).catch((e) => alert(e.message)); };
+  draw();
+})();
+</script>
+```
+````
+
+## Final check
+
+- [ ] Starts with `await window.pb.ready`
+- [ ] `@permissions` lists exactly what is used (`storage`, `model.read`, `model.write`)
+- [ ] `@theme` is set when the plugin should look native
+- [ ] `pb.readOnly` is respected
+- [ ] All user text is escaped before `innerHTML`
+- [ ] Rejected promises are handled and visible to the user
+- [ ] State stays well below 64 KB
+- [ ] Reusable plugins live in a snippet, the block only imports it
+in in the HTML editor (Ctrl+E inside the block). Its preview is read-only, so saved data stays untouched.
 
 ## Minimal example
 

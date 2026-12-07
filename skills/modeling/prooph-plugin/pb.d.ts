@@ -108,8 +108,11 @@ export interface PbTheme {
 }
 
 export interface PbUi {
-  /** Fixed height in px (40..1200), or 'auto' to follow the content (default). */
-  setHeight(height: number | 'auto'): Promise<void>;
+  /**
+   * Fixed height in px (40..1200), 'auto' to follow the content (default), or 'fill' to take the
+   * remaining height of a custom sidebar (same as `<!-- @height fill -->`; falls back to 'auto' elsewhere).
+   */
+  setHeight(height: number | 'auto' | 'fill'): Promise<void>;
   openFullscreen(): Promise<void>;
   readonly isFullscreen: boolean;
 }

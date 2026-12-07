@@ -62,8 +62,9 @@ export interface PbSelection {
 }
 
 /**
- * Static: where the plugin sits. It never changes during the life of a plugin and a change never
- * reloads the plugin. Use `pb.selection` for what the user has open or selected right now.
+ * Where the plugin sits. A plugin is never reloaded when this changes. A surface that stays open (e.g. the
+ * element details sidebar) can switch to another element/slice: `pb.context` and `pb.storage.get()` then hold
+ * the new values and `pb.onContextChange` fires. Use `pb.selection` for what is selected on the canvas.
  */
 export interface PbContext {
   workspaceId?: string;

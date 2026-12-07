@@ -54,7 +54,7 @@ const pb = await window.pb.ready;
 | API | Notes |
 |---|---|
 | `pb.readOnly` | `true` in read-only workspaces or non-editable places. Disable inputs; writes reject with `PluginReadOnlyError`. |
-| `pb.context` | **Static**: `{ workspaceId, chapterId?, sliceId?, elementId?, milestoneId?, surface }` of the markdown the plugin sits in. Never changes while the plugin runs. `chapterId` is not set in every place (never in custom sidebars), handle `undefined`. |
+| `pb.context` | `{ workspaceId, chapterId?, sliceId?, elementId?, milestoneId?, surface }` of the markdown the plugin sits in. A sidebar that stays open can switch to another element/slice without reloading the plugin: then `pb.context` and `pb.storage.get()` hold the new values and `pb.onContextChange(cb)` fires (returns unsubscribe, not called on subscribe). Re-read config and redraw there. `chapterId` is not set in every place (never in custom sidebars), handle `undefined`. |
 | `await pb.selection.get()` | **Reactive** selection snapshot (see below). Needs `model.read`. |
 | `pb.selection.subscribe(cb)` | `cb(snapshot)` on every real change, returns an unsubscribe function. Not called on subscribe. |
 | `pb.storage.get()` | Copy of the plugin's state (`{}` if empty). Needs `storage`. |

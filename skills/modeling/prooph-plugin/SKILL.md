@@ -54,7 +54,9 @@ const pb = await window.pb.ready;
 | API | Notes |
 |---|---|
 | `pb.readOnly` | `true` in read-only workspaces or non-editable places. Disable inputs; writes reject with `PluginReadOnlyError`. |
-| `pb.context` | `{ workspaceId, chapterId?, sliceId?, elementId?, surface }` of the markdown the plugin sits in. `chapterId` is not set in every place, handle `undefined`. |
+| `pb.context` | **Static**: `{ workspaceId, chapterId?, sliceId?, elementId?, milestoneId?, surface }` of the markdown the plugin sits in. Never changes while the plugin runs. `chapterId` is not set in every place (never in custom sidebars), handle `undefined`. |
+| `await pb.selection.get()` | **Reactive** selection snapshot (see below). Needs `model.read`. |
+| `pb.selection.subscribe(cb)` | `cb(snapshot)` on every real change, returns an unsubscribe function. Not called on subscribe. |
 | `pb.storage.get()` | Copy of the plugin's state (`{}` if empty). Needs `storage`. |
 | `await pb.storage.set(obj)` / `pb.storage.update(fn)` | Replaces the state. Persisted debounced (500 ms) into the markdown. Max **64 KB** serialized (`PluginStorageLimitError`). |
 | `pb.theme.get()` / `onChange(cb)` / `apply()` | Raw theme tokens, change events, manual alternative to `@theme`. |
@@ -65,16 +67,58 @@ const pb = await window.pb.ready;
 ### Model API
 
 Needs `model.read`:
-`getContext`, `listChapters`, `getChapter({chapterId})`, `getSlice({sliceId})`, `getElement({elementId})`, `search({query, type, chapterId, limit})`, `navigateTo({chapterId, elementId | sliceId})`, `subscribe(filter, cb)` (returns an unsubscribe function; changes are batched and contain ids, refetch what you need).
+`getContext`, `listChapters`, `getChapter({chapterId})`, `getSlice({sliceId})`, `getElement({elementId})`, `listMilestones()`, `getMilestone({milestoneId})`, `search({query, type, chapterId, limit})`, `navigateTo({chapterId, elementId | sliceId})`, `subscribe(filter, cb)` (returns an unsubscribe function; changes are batched and contain ids, refetch what you need). The selection API `pb.selection.*` is available with the same permission.
 
 Needs `model.write` (max 10 writes per second, same validation, changelog and revert as manual edits):
 `addElement`, `updateElement`, `moveElement`, `setSliceStatus`, `addComment`.
 
 Placement rules apply: commands and information go to information-flow lanes, events to system lanes, ui and automation to user lanes.
 
+### Selection model and stability
+
+A plugin is **never reloaded** because the chapter or the selection changes (an agent chat in a custom sidebar would lose its conversation). It only reloads when its own code changes. The plugin itself decides when to redraw, based on subscriptions. Do not assume `pb.context` follows what the user does.
+
+```js
+const pb = await window.pb.ready;
+render(await pb.selection.get());                 // initial value
+const stop = pb.selection.subscribe((sel) => render(sel));  // later changes
+```
+
+Snapshot shape:
+
+```
+{
+  chapterId,                  // chapter open on the canvas (string | null)
+  milestoneId,                // milestone open in the milestone sidebar (string | null)
+  primary:   { chapterId, elementIds[], sliceIds[], laneIds[], cells[{laneId, sliceId}] },
+  secondary: { chapterId, elementIds[], sliceIds[], laneIds[], cells[] }   // SideBySide sidebar
+}
+```
+
+- Multi-select: the lists hold several ids. Nothing selected: empty lists.
+- `secondary` is the SideBySide sidebar. It may show an element of another chapter, so it has its own `chapterId`. Empty sets when SideBySide is unused.
+- Updates are coalesced (about 50 ms) and only sent when the selection really differs.
+- You do not have to subscribe: a plugin that needs the open chapter only on a click calls `pb.selection.get()` at that moment.
+- Redraw only the parts that depend on the selection. Never rebuild the whole DOM on every change, inputs and running tools would lose their state.
+- Combine with `pb.model.subscribe` (what changed) when content matters.
+
+### Milestones
+
+A plugin in a milestone description has `pb.context.milestoneId` (`surface: 'milestone-description'`). Any plugin can follow the open milestone via `pb.selection` (`milestoneId`). Needs `model.read`:
+
+- `pb.model.listMilestones()` -> `[{ id, name, description, deadline, color, isCompleted, completedAt, sliceCount }]`
+- `pb.model.getMilestone({ milestoneId })` -> the same plus `slices: [{ id, label, chapterId, chapterName, status, assigneeId, estimate, timeSpent, deleted }]` (completed milestone: slices at completion; `estimate` / `timeSpent` are free text such as `"3d"`)
+- `pb.model.subscribe({ milestoneId }, cb)` reports renames, description edits and slice assignments (`entity: 'milestone'`). Slice status changes arrive as slice changes: for progress charts also subscribe to the slices' chapters or refetch on selection/changes.
+
+```js
+const pb = await window.pb.ready;
+const ms = await pb.model.getMilestone({ milestoneId: pb.context.milestoneId });
+const done = ms.slices.filter((s) => s.status === 'deployed').length;
+```
+
 ## Theme
 
-With `@theme` use the helper classes `pb-card`, `pb-btn`, `pb-btn-primary`, `pb-input` (add `aria-invalid="true"` for errors), `pb-table`, `pb-badge`, `pb-muted`, `pb-error`, and the variables `--pb-background`, `--pb-foreground`, `--pb-primary`, `--pb-muted`, `--pb-muted-foreground`, `--pb-border`, `--pb-destructive`, `--pb-radius`, plus element colors `--pb-command`, `--pb-event`, `--pb-information`, `--pb-automation`, `--pb-hotspot`, `--pb-ui`. All inputs are `box-sizing: border-box`.
+With `@theme` use the helper classes `pb-card`, `pb-btn`, `pb-btn-primary`, `pb-input` (add `aria-invalid="true"` for errors), `pb-table`, `pb-badge`, `pb-muted`, `pb-error`, and the variables `--pb-background`, `--pb-foreground`, `--pb-primary`, `--pb-muted`, `--pb-muted-foreground`, `--pb-border`, `--pb-destructive`, `--pb-radius`, plus element colors `--pb-command`, `--pb-event`, `--pb-information`, `--pb-automation`, `--pb-hotspot`, `--pb-ui`. All inputs are `box-sizing: border-box`. `@theme` sets no body margin or padding: the plugin sits flush with the surrounding markdown. Add your own padding (e.g. on a `.pb-card`) if you want inner spacing.
 
 ## The state script
 

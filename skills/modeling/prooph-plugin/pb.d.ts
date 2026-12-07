@@ -28,14 +28,52 @@ export interface Pb {
   readonly ui: PbUi;
   /** Only the methods allowed by your @permissions are present. */
   readonly model: PbModel;
+  /** Reactive selection model. Present with `model.read`. */
+  readonly selection: PbSelection;
 }
 
+/** Selected items of one side (primary canvas selection or SideBySide). Multi-select aware. */
+export interface PbSelectionSet {
+  /** Chapter the items belong to, null when nothing is selected. */
+  chapterId: string | null;
+  elementIds: string[];
+  sliceIds: string[];
+  laneIds: string[];
+  cells: { laneId: string; sliceId: string }[];
+}
+
+export interface PbSelectionSnapshot {
+  /** The chapter that is open on the canvas right now. */
+  chapterId: string | null;
+  /** The milestone open in the milestone sidebar, or null. */
+  milestoneId: string | null;
+  primary: PbSelectionSet;
+  /** The SideBySide sidebar. Empty sets when it is not used. */
+  secondary: PbSelectionSet;
+}
+
+export interface PbSelection {
+  get(): Promise<PbSelectionSnapshot>;
+  /**
+   * Called with the full snapshot on every real change (coalesced ~50 ms, never on subscribe).
+   * Call `get()` once for the initial value. Returns an unsubscribe function.
+   */
+  subscribe(cb: (selection: PbSelectionSnapshot) => void): () => void;
+}
+
+/**
+ * Static: where the plugin sits. It never changes during the life of a plugin and a change never
+ * reloads the plugin. Use `pb.selection` for what the user has open or selected right now.
+ */
 export interface PbContext {
   workspaceId?: string;
+  /** Not set in custom sidebars: read `pb.selection` instead. */
   chapterId?: string;
   sliceId?: string;
   elementId?: string;
-  /** e.g. 'element-details' | 'slice-details' | 'lane-details' | 'element-description' | 'markdown-editor' */
+  /** Set for plugins in a milestone description (milestone sidebar / Milestones page). */
+  milestoneId?: string;
+  /** e.g. 'element-details' | 'slice-details' | 'lane-details' | 'element-description' | 'markdown-editor' | 'milestone-description' | 'custom-sidebar' */
   surface: string;
   fullscreen?: boolean;
 }
@@ -91,9 +129,28 @@ export interface ChapterDTO extends ChapterInfoDTO { lanes: LaneDTO[]; slices: S
 
 export interface ModelChangeDTO {
   kind: 'added' | 'updated' | 'removed';
-  entity: 'element' | 'slice' | 'chapter' | 'lane';
+  entity: 'element' | 'slice' | 'chapter' | 'lane' | 'milestone';
   id: string;
   chapterId?: string;
+}
+
+export interface MilestoneSliceDTO {
+  id: string; label: string; chapterId: string; chapterName: string;
+  status: SliceStatus | null; assigneeId: string | null;
+  /** Free text as entered on the slice, e.g. "3d". */
+  estimate: string | null; timeSpent: string | null;
+  /** True for slices of a completed milestone that no longer exist. */
+  deleted: boolean;
+}
+export interface MilestoneInfoDTO {
+  id: string; name: string; description: string;
+  /** ISO date or null. */
+  deadline: string | null; color: string;
+  isCompleted: boolean; completedAt: string | null; sliceCount: number;
+}
+export interface MilestoneDTO extends MilestoneInfoDTO {
+  /** Assigned slices (completed milestone: the slices at completion). */
+  slices: MilestoneSliceDTO[];
 }
 
 export interface PbModel {
@@ -105,11 +162,15 @@ export interface PbModel {
   getChapter(p: { chapterId: string }): Promise<ChapterDTO | null>;
   getSlice(p: { sliceId: string; chapterId?: string }): Promise<SliceDTO | null>;
   getElement(p: { elementId: string; chapterId?: string }): Promise<ElementDTO | null>;
+  /** All milestones of the workspace (without slices). */
+  listMilestones(): Promise<MilestoneInfoDTO[]>;
+  /** One milestone with its assigned slices, status, estimate and time spent. */
+  getMilestone(p: { milestoneId: string }): Promise<MilestoneDTO | null>;
   search(p: { query?: string; type?: ElementType; chapterId?: string; limit?: number }): Promise<ElementDTO[]>;
   /** Show an element or slice on the canvas (switches chapter if needed). */
   navigateTo(p: { chapterId: string; elementId?: string; sliceId?: string }): Promise<void>;
-  /** Changes are coalesced (~50 ms). Refetch what you need. Returns an unsubscribe function. */
-  subscribe(filter: { chapterId?: string; sliceId?: string; elementId?: string }, cb: (changes: ModelChangeDTO[]) => void): () => void;
+  /** Milestone changes include renames, description edits and slice (un)assignments. Changes are coalesced (~50 ms). Refetch what you need. Returns an unsubscribe function. */
+  subscribe(filter: { chapterId?: string; sliceId?: string; elementId?: string; milestoneId?: string }, cb: (changes: ModelChangeDTO[]) => void): () => void;
 
   // --- needs `model.write` (rejected when readOnly; max 10 writes/s) ---------
   addElement(p: { chapterId: string; type: ElementType; name: string; laneId: string; sliceId: string; description?: string; details?: string; context?: string }): Promise<ElementDTO>;

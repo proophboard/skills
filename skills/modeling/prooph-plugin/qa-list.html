@@ -28,7 +28,8 @@
     picker = { index, items: null };
     render();
     try {
-      const chapterId = pb.context.chapterId;
+      // pb.context is static; the open chapter comes from pb.selection (read when needed, no re-render on change).
+      const chapterId = (await pb.selection.get()).chapterId || pb.context.chapterId;
       if (!chapterId) throw new Error('No active chapter in this context.');
       const chapter = await pb.model.getChapter({ chapterId });
       const items = (chapter ? chapter.elements : []).slice().sort((a, b) => a.name.localeCompare(b.name));

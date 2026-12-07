@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-06
+
+### Updated Skills
+
+#### prooph-plugin v1.2.1
+
+- `@theme` no longer adds 8px body padding, plugins now integrate seamlessly with the surrounding markdown. Add your own padding if you want spacing
+
+#### prooph-plugin v1.2.0
+
+- Milestone support for project management plugins (progress charts, burndown, ...)
+- `pb.context.milestoneId` (and `surface: 'milestone-description'`) for plugins inside a milestone description
+- `pb.selection.milestoneId`: the milestone open in the milestone sidebar
+- New `model.read` methods `pb.model.listMilestones()` and `pb.model.getMilestone({ milestoneId })` (name, description, deadline, completion, assigned slices with status, assignee, estimate and time spent)
+- `pb.model.subscribe` accepts `milestoneId` and reports milestone changes and slice assignments
+- Updated `pb.d.ts`
+
+#### prooph-plugin v1.1.0
+
+- Plugins are now stable: a change of chapter or selection never reloads a plugin. A plugin decides itself when to redraw, based on subscriptions (important for long-running plugins such as an agent chat in a custom sidebar)
+- New reactive selection model `pb.selection` (needs `model.read`): `get()` and `subscribe(cb)` deliver the open chapter, the primary selection (elements, slices, lanes, cells, multi-select) and the secondary SideBySide selection
+- `pb.context` is documented as static. In custom sidebars it no longer carries `chapterId`, use `pb.selection` instead
+- Added the selection types to `pb.d.ts`
+- `qa-list.html` reads the open chapter via `pb.selection.get()`
+
 ## 2026-12-04
 
 ### New Skills

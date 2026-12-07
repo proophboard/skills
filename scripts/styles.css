@@ -1136,3 +1136,17 @@ p {
     position: static;
   }
 }
+
+/* Header catalog switch + second sidebar card */
+.nav-link.active {
+  color: var(--color-link);
+  font-weight: 600;
+}
+
+.sidebar-card + .sidebar-card {
+  margin-top: var(--spacing-lg);
+}
+
+.sidebar-discord-button {
+  background: linear-gradient(135deg, var(--color-accent), #2f6fc4);
+}
